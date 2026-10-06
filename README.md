@@ -31,6 +31,23 @@ character](https://rs2b2t.com/account/nextgen), then open [NextGen WALL](https:/
 and click **+ add NextGen character**. Use your usual game login. For local
 scripts and custom clients, see the [NextGen connection guide](docs/how-to/nextgen.md).
 
+## My changes
+
+My changes (ineedbots) are:
+- Pressing enter on the login screen at the password prompt will attempt a login
+- All anti macro removed, no more random camera and minimap nudges
+- Mouse scrolling will:
+  - Scroll interfaces
+  - Zoom the world
+  - Zoom the minimap
+- Reordered the menu options, with CTRL and SHIFT modifiers
+- Clicking the compass will reset the camera angle and zoom
+- Dragging with middle mouse button on the world will control the camera pitch and yaw
+- Added MuleTrader script
+- Added minimap orbs, HP, prayer, run and spec. Run and spec are clickable
+
+Clauded...
+
 Use **Reload script** in a profile, or select profiles in **Roster** and choose **Reload scripts**. A local `b0t` wall builds from the checkout on demand. A hosted wall uses the latest deployed build. Each selected running script starts fresh with its saved settings and current game state. Paused profiles stay paused. If a fix changes the shared client, WALL reloads each selected profile automatically, reconnects with its saved credentials, and restores its running, paused, or idle state. Local WALL can also review failures and reload the affected profiles after a regression test passes. [Failure reports](docs/reference/failure-reports.md)
 
 ## What it does
