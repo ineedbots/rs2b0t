@@ -497,6 +497,8 @@ export default abstract class GameShell {
             ch = 9;
         } else if (keyCode.code === 10) {
             ch = 10;
+        } else if (keyCode.code === 27) {
+            ch = 27;
         } else if (keyCode.code === 16) {
             this.shiftHeld = true;
         }
@@ -554,6 +556,8 @@ export default abstract class GameShell {
             ch = 9;
         } else if (keyCode.code === 10) {
             ch = 10;
+        } else if (keyCode.code === 27) {
+            ch = 27;
         } else if (keyCode.code === 16) {
             this.shiftHeld = false;
         }
