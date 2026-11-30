@@ -187,7 +187,7 @@ export default abstract class GameShell {
                 this.mouseClickY = this.nextMouseClickY;
                 this.mouseClickTime = this.nextMouseClickTime;
                 this.nextMouseClickButton = 0;
-                
+
                 // add:
                 this.wheelRotation = this.nextWheelRotation;
                 this.nextWheelRotation = 0;

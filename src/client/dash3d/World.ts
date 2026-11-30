@@ -923,7 +923,6 @@ export default class World {
                 }
             }
         }
-
     }
 
     private static testPoint(x: number, z: number, y: number, zoom: number): boolean {

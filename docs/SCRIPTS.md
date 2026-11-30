@@ -25,6 +25,7 @@
 - [Mining](#mining) — 3
 - [Money making](#money-making) — 9
 - [Navigation](#navigation) — 2
+- [Other](#other) — 1
 - [Prayer](#prayer) — 1
 - [Quest](#quest) — 4
 - [Runecrafting](#runecrafting) — 3
@@ -1106,6 +1107,20 @@ Walks to a chosen destination and stops — Lumbridge, Varrock, Falador, Ardougn
 | `destination` | string | `"Lumbridge"` | Destination — one of: Map pick, Lumbridge, Varrock, Falador, Ardougne, Rellekka, Taverley, Draynor, Al Kharid, Edgeville, Seers' Village, Catherby, Yanille |
 | `customTile` | tile | `{"x":0,"z":0,"level":0}` | Map pick tile (x,z) |
 | `arriveRadius` | number (0–12) | `0` | Arrive within (tiles) |
+
+## Other
+
+### MuleTrader
+
+Withdraws noted item and trades it to a player
+
+- Tags: `trade`, `bank`
+
+| Setting | Type | Default | Notes |
+|---|---|---|---|
+| `targetPlayer` | string | `"ineedbots"` | Target player |
+| `targetItem` | string | `"Rune essence"` | Target item |
+| `targetLocation` | tile | `{"x":0,"z":0,"level":-1}` | Location |
 
 ## Prayer
 

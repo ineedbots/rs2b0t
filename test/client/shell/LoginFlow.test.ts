@@ -6,6 +6,7 @@ import LinkList from '#/client/datastruct/LinkList.js';
 import type ClientStream from '#/client/io/ClientStream.js';
 import { fetchJagChecksums } from '#/client/config/jagChecksums.js';
 import { resetLoginKey } from '#/client/config/loginKey.js';
+import XpDrops from '#/client/shell/XpDrops.js';
 
 mock.module('#/client/3rdparty/audio.js', () => ({
     playWave: async (): Promise<void> => {},
@@ -149,6 +150,7 @@ function bareClient(openLoginStream: () => Promise<ClientStream>): LoginClientVi
         loginUser: '',
         loginPass: '',
         statSessionGeneration: 0,
+        xpDrops: new XpDrops(),
         invUpdateState: new Map(),
         loginAttempt: null,
         worldLogoutAt: -Infinity,

@@ -1522,7 +1522,7 @@ export class Client extends GameShell {
                         } else {
                             this.loginSelect = 0;
                         }
-                        
+
                         return;
                     }
 
@@ -2936,7 +2936,7 @@ export class Client extends GameShell {
 
             const aRank = optionHasRank(optionA);
             const bRank = optionHasRank(optionB);
-            
+
             const aIsPriority = aRank !== -1;
             const bIsPriority = bRank !== -1;
 

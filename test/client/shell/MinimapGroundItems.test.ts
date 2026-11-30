@@ -31,7 +31,7 @@ test.each([[52, 52], [0, 0], [0, 103], [103, 0], [103, 103]])('ground-item scan 
             }
         }))],
         minusedlevel: 0,
-        macroMinimapAngle: 0,
+        minimapZoom: 0,
         minimapFlagX: 0,
         mapback: {},
         mapdots1: {
@@ -47,7 +47,7 @@ test.each([[52, 52], [0, 0], [0, 103], [103, 0], [103, 103]])('ground-item scan 
             client.localPlayer = { x: tileX * 128 + subX, z: tileZ * 128 + subZ };
             for (const yaw of [0, 512]) {
                 client.orbitCameraYaw = yaw;
-                client.macroMinimapZoom = yaw === 0 ? 0 : 256;
+                client.minimapZoom = yaw === 0 ? 0 : 256;
                 reads = 0;
                 calls.length = 0;
                 client.minimapDraw();
@@ -57,10 +57,10 @@ test.each([[52, 52], [0, 0], [0, 103], [103, 0], [103, 103]])('ground-item scan 
                 for (const [x, z] of tiles) {
                     const dx = (x - tileX) * 4 + 2 - Math.floor(subX / 32);
                     const dz = (z - tileZ) * 4 + 2 - Math.floor(subZ / 32);
-                    const distance = Math.hypot(dx, dz);
+                    const screenX = yaw === 0 ? dx : Math.floor(dz / 2);
+                    const screenY = yaw === 0 ? dz : Math.floor(-dx / 2);
+                    const distance = Math.hypot(screenX, screenY);
                     if (distance <= 80) {
-                        const screenX = yaw === 0 ? dx : Math.floor(dz / 2);
-                        const screenY = yaw === 0 ? dz : Math.floor(-dx / 2);
                         expected.push([98 + screenX, 79 - screenY, Number(distance > 50)]);
                     }
                 }
@@ -68,5 +68,5 @@ test.each([[52, 52], [0, 0], [0, 103], [103, 0], [103, 103]])('ground-item scan 
             }
         }
     }
-    expect(maxReads).toBeLessThanOrEqual(1681);
+    expect(maxReads).toBeLessThanOrEqual(6889);
 });

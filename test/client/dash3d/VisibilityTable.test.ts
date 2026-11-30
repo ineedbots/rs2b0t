@@ -25,7 +25,7 @@ const distances = Int32Array.from({ length: 9 }, (_, i) => {
     return ((angle * 3 + 600) * Pix3D.sinTable[angle]) >> 16;
 });
 type Inputs = Parameters<typeof World.resetVisCalc>;
-const startup: Inputs = [distances, 500, 800, 512, 334];
+const startup = [distances, 500, 800, 512, 334] satisfies Inputs;
 
 test('61 tiles and a reload build one visibility table per wall', async () => {
     Object.defineProperty(window, 'parent', { configurable: true, value: {} });
@@ -89,4 +89,45 @@ test('each viewport, frustum and pitch change preserves the original table', asy
         expect(tile['visBacking'] === tables[i]).toBe(true);
     }
     expect(tables[0]).toEqual(expected[0]);
+});
+
+test('zoomed-out visibility is shared separately and selected only below the default zoom', async () => {
+    mountWall();
+    const tile = await loadTile();
+    tile.resetVisCalc(...startup, 128);
+    const normal = tile['visBacking'];
+    const wide = tile['visBackingWide'];
+    expect(wide === normal).toBe(false);
+    let extraVisible = 0;
+    for (let pitch = 0; pitch < 8; pitch++) {
+        for (let yaw = 0; yaw < 32; yaw++) {
+            for (let x = 0; x < 51; x++) {
+                for (let z = 0; z < 51; z++) {
+                    if (normal[pitch][yaw][x][z]) expect(wide[pitch][yaw][x][z]).toBe(true);
+                    else if (wide[pitch][yaw][x][z]) extraVisible++;
+                }
+            }
+        }
+    }
+    expect(extraVisible).toBeGreaterThan(0);
+
+    const peer = await loadTile();
+    peer.resetVisCalc(...startup, 128);
+    expect(peer['visBacking'] === normal).toBe(true);
+    expect(peer['visBackingWide'] === wide).toBe(true);
+    peer.resetVisCalc(...startup, 256);
+    expect(peer['visBackingWide'] === wide).toBe(false);
+
+    const previousZoom = Pix3D.zoom;
+    try {
+        const scene = new tile([[new Int32Array(1)]], 1, 1, 1);
+        Pix3D.zoom = 128;
+        scene.renderAll(0, 0, 0, 0, 64, 160);
+        expect(tile['visBackingDirty'] === wide[1][1]).toBe(true);
+        Pix3D.zoom = 512;
+        scene.renderAll(0, 0, 0, 0, 64, 160);
+        expect(tile['visBackingDirty'] === normal[1][1]).toBe(true);
+    } finally {
+        Pix3D.zoom = previousZoom;
+    }
 });

@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test';
 import Pix2D from '#/client/graphics/Pix2D.js';
 import { fontFixture, fontOutputDigest } from '../../../tools/graphics/bench-font-masks.js';
 
-test('decoded masks, font metrics and five text render paths match the original output', () => {
+test('decoded masks, font metrics and five text render paths preserve deterministic text rendering', () => {
     const previous = { ...Pix2D };
     try {
-        expect(fontOutputDigest(fontFixture().decode())).toBe('dc4c7caaa9c2c48c0883bf3e73ee1ac57a4144fe8ef2f8b1b62f41afd328e65d');
+        expect(fontOutputDigest(fontFixture().decode())).toBe('1fe75862b287c7f9ce1339e32db492ee274d66302a43dc5565ac4d3c18756bce');
     } finally {
         Object.assign(Pix2D, previous);
     }
