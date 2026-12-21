@@ -8,7 +8,7 @@ export const SCRIPT_NAMES = [
     'EssMiner', 'FireGiant', 'Firemaker', 'FlaxAIO', 'FlaxPicker', 'FlaxRunner',
     'FlaxSpinner', 'FlourCollector', 'GatheringBot', 'GemCutter', 'GeneralStoreJunkSeller', 'GnomeMagicChopper', 'HerbCleaner',
     'HerbloreSecondaries', 'HillGiant', 'JiveBalls', 'JiveCaskets', 'JiveChests', 'JiveCrafting', 'JiveDemons', 'JiveDragons', 'JiveEnchanter', 'JiveKQ', 'JiveMarketDumper', 'LeatherCrafter', 'MarketMaker', 'MossGiant',
-    'MuleCrafter', 'MuleDepot', 'JiveRC', 'PotionMaker', 'RangingGuild', 'RockCrab', 'RoguesPurse',
+    'MuleCrafter', 'MuleDepot', 'MuleTrader', 'JiveRC', 'PotionMaker', 'RangingGuild', 'RockCrab', 'RoguesPurse',
     'RuneCrafter', 'ShadesOfMortton', 'ShopBuyout', 'ShopRunner', 'SmelterBot', 'SmithingBot', 'Superheater',
     'TannerBot', 'ThievingBot', 'TickWoodcutter', 'VialFiller', 'WalkToBot', 'WanderLooter', 'WildyAgility', 'Alcher'
 ] as const;

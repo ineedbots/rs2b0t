@@ -84,6 +84,7 @@ import Barcrawl from './Barcrawl/Barcrawl.js';
 import DuelArena, { DUEL_ARENA_SETTINGS } from './DuelArena/DuelArena.js';
 import DragonfireShield, { SETTINGS as DRAGONFIRESHIELD_SETTINGS } from './DragonfireShield/DragonfireShield.js';
 import WanderLooter, { SETTINGS as WANDER_LOOTER_SETTINGS } from './WanderLooter/WanderLooter.js';
+import MuleTrader, { MULETRADER_SETTINGS } from './MuleTrader/MuleTrader.js';
 
 // First register = panel default when no script is remembered (BotPanel → list()[0]).
 export const builtins: ScriptMeta[] = [];
@@ -820,4 +821,13 @@ builtins.push({
     tags: ['shades', 'mortton', 'firemaking', 'prayer', 'self-supplying'],
     settingsSchema: SHADES_SETTINGS,
     create: () => new ShadesOfMortton()
+});
+
+builtins.push({
+    name: 'MuleTrader',
+    description: 'Withdraws noted item and trades it to a player',
+    category: 'Other',
+    tags: ['trade', 'bank'],
+    settingsSchema: MULETRADER_SETTINGS,
+    create: () => new MuleTrader()
 });
