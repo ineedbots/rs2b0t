@@ -135,7 +135,7 @@ export default class BoneBurier extends LoopingBot {
         this.status = `withdrawing ${bankItem.name}`;
         const before = Inventory.count(this.boneName);
         const bankedBefore = Bank.count(bankItem.name);
-        if (!(await Bank.withdraw(bankItem.name, op))) {
+        if (!(await Bank.withdrawById(bankItem.id, op))) {
             this.log(`could not ${op} '${bankItem.name}' — retrying`);
             return;
         }

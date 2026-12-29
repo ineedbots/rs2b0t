@@ -6,6 +6,7 @@ import { Bank } from '#/bot/api/bank/Bank.js';
 import { Inventory, type InvItem } from '#/bot/api/inventory/Inventory.js';
 import { ScriptRunner } from '#/bot/runtime/ScriptRunner.js';
 import { SettingsBag } from '#/bot/runtime/Settings.js';
+import { Input } from '#/bot/input/Input.js';
 import BoneBurier from '#/bot/scripts/BoneBurier/BoneBurier.js';
 
 const original = {
@@ -19,6 +20,9 @@ const original = {
     bankCount: Bank.count,
     bankSetNoteMode: Bank.setNoteMode,
     bankWithdraw: Bank.withdraw,
+    bankWithdrawById: Bank.withdrawById,
+    readerBankItems: reader.bankItems,
+    invButton: Input.invButton,
     inventoryCount: Inventory.count,
     inventoryFirst: Inventory.first,
     inventoryFree: Inventory.free,
@@ -30,7 +34,7 @@ let bankOpen: boolean;
 let bankItems: InvItemSnapshot[];
 let boneCount: number;
 let stops: number;
-let withdrawals: { name: string; op: string }[];
+let withdrawals: { id: number; op: string }[];
 let bankCalls: { deposit: (name: string) => boolean }[];
 
 function bot(name = 'Bones'): BoneBurier {
@@ -72,8 +76,9 @@ beforeEach(() => {
     Bank.items = () => bankItems;
     Bank.count = name => bankItems.find(item => item.name?.toLowerCase() === name.toLowerCase())?.count ?? 0;
     Bank.setNoteMode = async () => {};
-    Bank.withdraw = async (name, op = 'Withdraw-1') => {
-        withdrawals.push({ name, op });
+    Bank.withdraw = () => { throw new Error('withdraw by ID to handle colliding bone names'); };
+    Bank.withdrawById = async (id, op = 'Withdraw-1') => {
+        withdrawals.push({ id, op });
         boneCount = 28;
         return true;
     };
@@ -96,6 +101,9 @@ afterEach(() => {
     Bank.count = original.bankCount;
     Bank.setNoteMode = original.bankSetNoteMode;
     Bank.withdraw = original.bankWithdraw;
+    Bank.withdrawById = original.bankWithdrawById;
+    reader.bankItems = original.readerBankItems;
+    Input.invButton = original.invButton;
     Inventory.count = original.inventoryCount;
     Inventory.first = original.inventoryFirst;
     Inventory.free = original.inventoryFree;
@@ -111,7 +119,30 @@ test('withdraws only the exact configured bone name', async () => {
 
     await restock(bot('Bones'));
 
-    expect(withdrawals).toEqual([{ name: 'Bones', op: 'Withdraw-All' }]);
+    expect(withdrawals).toEqual([{ id: 526, op: 'Withdraw-All' }]);
+    expect(stops).toBe(0);
+});
+
+test('withdraws Bones through the real bank click path despite the catalog name collision', async () => {
+    bankItems = [
+        { id: 536, count: 100, slot: 0, name: 'Dragon bones', comId: 5382, ops: ['Withdraw 1', 'Withdraw All'] },
+        { id: 526, count: 100, slot: 7, name: 'Bones', comId: 5382, ops: ['Withdraw 1', null, 'Withdraw 10', 'Withdraw All'] }
+    ];
+    reader.bankItems = () => bankItems;
+    Bank.withdrawById = original.bankWithdrawById;
+    const clicks: number[][] = [];
+    Input.invButton = (id, slot, comId, op) => {
+        clicks.push([id, slot, comId, op]);
+        boneCount = 28;
+        return true;
+    };
+    const instance = bot();
+
+    await restock(instance);
+
+    expect(clicks).toEqual([[526, 7, 5382, 4]]);
+    expect(boneCount).toBe(28);
+    expect((instance as unknown as { trips: number }).trips).toBe(1);
     expect(stops).toBe(0);
 });
 
@@ -133,7 +164,9 @@ test('finishing a single delegated baby bone returns to the leveler without stop
     instance.bindFinish(reason => finished.push(reason));
     boneCount = 1;
     bankItems = [{ id: 995, count: 100, slot: 0, name: 'Coins', comId: 5382, ops: ['Withdraw-All'] }];
-    Inventory.first = () => ({ interact: async () => { boneCount--; return true; } }) as unknown as InvItem;
+    Inventory.first = () => boneCount > 0
+        ? ({ interact: async () => { boneCount--; return true; } }) as unknown as InvItem
+        : null;
     await instance.loop();
     await instance.loop();
     expect(boneCount).toBe(0);
@@ -154,27 +187,27 @@ test('deposits the whole pack on restock, even when it is already full', async (
     expect(bankCalls).toHaveLength(1);
     expect(bankCalls[0]!.deposit('Strange fruit')).toBe(true);
     expect(bankCalls[0]!.deposit('Bones')).toBe(true);
-    expect(withdrawals).toEqual([{ name: 'Bones', op: 'Withdraw-All' }]);
+    expect(withdrawals).toEqual([{ id: 526, op: 'Withdraw-All' }]);
 });
 
 test('closes the bank before burying and records progress', async () => {
     bankOpen = true;
     boneCount = 3;
-    Inventory.first = () => ({
+    Inventory.first = () => boneCount > 0 ? ({
         interact: async (op: string) => {
             expect(op).toBe('Bury');
             boneCount--;
             return true;
         },
         actions: () => ['Bury']
-    }) as unknown as InvItem;
+    }) as unknown as InvItem : null;
     const instance = bot();
 
     await buryOne(instance);
 
     expect(bankOpen).toBe(false);
-    expect(boneCount).toBe(2);
-    expect((instance as unknown as { burials: number }).burials).toBe(1);
+    expect(boneCount).toBe(0);
+    expect((instance as unknown as { burials: number }).burials).toBe(3);
     expect(stops).toBe(0);
 });
 
