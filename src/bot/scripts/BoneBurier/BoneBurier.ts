@@ -118,7 +118,7 @@ export default class BoneBurier extends LoopingBot {
         }
 
         const wanted = this.boneName.toLowerCase();
-        const bankItem = Bank.items().find(item => item.name?.toLowerCase() === wanted);
+        const bankItem = Bank.items().find(item => item.name?.toLowerCase() === wanted && item.id !== 2530);
         if (!bankItem?.name) {
             this.finishComplete();
             return;
