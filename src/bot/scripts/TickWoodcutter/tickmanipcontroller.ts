@@ -155,7 +155,8 @@ export class TickManipController {
             }
         }
 
-        if (inReach && tick >= this.nextBatch && now >= this.quietUntil) {
+        // Active chopping confirms the server accepted the target even outside local reach.
+        if ((inReach || working) && tick >= this.nextBatch && now >= this.quietUntil) {
             this.batch(target, tick);
         }
     }

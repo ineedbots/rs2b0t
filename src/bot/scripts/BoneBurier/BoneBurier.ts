@@ -75,22 +75,24 @@ export default class BoneBurier extends LoopingBot {
             }
         }
 
-        const bones = Inventory.first(this.boneName);
-        if (!bones) {
-            return;
-        }
+        while (true) {
+            const bones = Inventory.first(this.boneName);
+            if (!bones) {
+                return;
+            }
 
-        this.status = `burying ${this.boneName}`;
-        const before = Inventory.count(this.boneName);
-        if (!(await bones.interact('Bury'))) {
-            ScriptRunner.stop(`'${this.boneName}' has no Bury action (ops: [${bones.actions().join(', ')}])`);
-            return;
-        }
+            this.status = `burying ${this.boneName}`;
+            const before = Inventory.count(this.boneName);
+            if (!(await bones.interact('Bury'))) {
+                ScriptRunner.stop(`'${this.boneName}' has no Bury action (ops: [${bones.actions().join(', ')}])`);
+                return;
+            }
 
-        if (await Execution.delayUntil(() => Inventory.count(this.boneName) < before, 3000)) {
-            this.burials += before - Inventory.count(this.boneName);
-        } else {
-            this.log(`burying '${this.boneName}' made no progress — retrying`);
+            if (await Execution.delayUntil(() => Inventory.count(this.boneName) < before, 3000)) {
+                this.burials += before - Inventory.count(this.boneName);
+            } else {
+                this.log(`burying '${this.boneName}' made no progress — retrying`);
+            }
         }
     }
 

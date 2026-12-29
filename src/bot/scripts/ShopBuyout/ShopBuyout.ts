@@ -1,5 +1,4 @@
 import { TaskBot, type Task } from '../../api/bot/Bot.js';
-import { EventSignal } from '../../api/execution/EventSignal.js';
 import { Execution } from '../../api/execution/Execution.js';
 import { waitForPlayerTile } from '../../api/game/Game.js';
 import { Traversal } from '../../api/walking/Traversal.js';
@@ -7,6 +6,9 @@ import { Bank } from '../../api/bank/Bank.js';
 import { Inventory } from '../../api/inventory/Inventory.js';
 import { Paint } from '../../paint/Paint.js';
 import { Shop } from '../../api/shop/Shop.js';
+import { reader } from '../../adapter/ClientAdapter.js';
+import { Input } from '../../input/Input.js';
+import { unitPrice } from '../../api/shop/StockModel.js';
 import { ContinueDialog } from '../../api/tasks/ContinueDialog.js';
 import { talkThrough } from '../../api/ai/quests/exec/primitives.js';
 import { ScriptRunner } from '../../runtime/ScriptRunner.js';
@@ -24,12 +26,11 @@ export const SHOPBUYOUT_SETTINGS: SettingsSchema = {
     budgetGp: { type: 'number', default: 250_000, min: 100, label: 'Total gp to spend', help: 'the session budget — the bot stops cleanly once roughly this much has been spent' },
     perTripGp: { type: 'number', default: 100_000, min: 100, label: 'Gp per bank trip' },
     stopFloorGp: { type: 'number', default: 5000, min: 0, label: 'Stop below bank gp' },
-    buyItems: { type: 'string[]', default: [], options: presetBuyableNames(), label: 'Items to buy (empty = all stock)', help: 'multi-select, valuable-first under the coin budget; leave empty to buy the shop out' },
-    recheckSeconds: { type: 'number', default: 60, min: 5, max: 600, label: 'Restock recheck (s)', help: 'wait between buy passes once the stock is drained (elemental runes restock 1/30s, law/nature 1/3min)' }
+    buyItems: { type: 'string[]', default: [], options: presetBuyableNames(), label: 'Items to buy (empty = all stock)', help: 'multi-select, valuable-first under the coin budget; leave empty to buy the shop out' }
 };
 
 export default class ShopBuyout extends TaskBot {
-    override loopDelay = 600;
+    override loopCadence = { kind: 'server-tick' as const, ticks: 1 };
 
     private status = 'starting';
     private phase: 'bank' | 'buy' = 'bank';
@@ -47,7 +48,6 @@ export default class ShopBuyout extends TaskBot {
     bankStand = DEFAULT_PRESET.bankStand;
     boothName = DEFAULT_PRESET.boothName ?? 'Bank booth';
     boothOp = DEFAULT_PRESET.boothOp ?? 'Use-quickly';
-    recheckMs = 60_000;
     rec: ShopRecord | null = null;
 
     override async onStart(): Promise<void> {
@@ -64,7 +64,6 @@ export default class ShopBuyout extends TaskBot {
         this.bankStand = preset.bankStand;
         this.boothName = preset.boothName ?? 'Bank booth';
         this.boothOp = preset.boothOp ?? 'Use-quickly';
-        this.recheckMs = this.settings.num('recheckSeconds', 60) * 1000;
         this.rec = Object.values(SHOP_DB).find(r => r.keepers.includes(this.keeper)) ?? null;
         if (!this.rec) {
             this.log(`[buyout] '${this.keeper}' isn't a known shopkeeper — will buy ALL stock in shop order (no price model)`);
@@ -124,6 +123,7 @@ class BankTrip implements Task {
     async execute(): Promise<void> {
         const bot = this.bot;
         bot.setStatus('banking');
+        await Shop.close();
         if (!(await Traversal.walkResilient(bot.bankStand, { radius: 2, attempts: 4, timeoutMs: 60_000, log: m => bot.log(`  ${m}`) }))) {
             bot.log('[buyout] walk to the bank stand failed — will retry');
             return;
@@ -174,6 +174,9 @@ class BankTrip implements Task {
 }
 
 class BuyoutPass implements Task {
+    private retryIndex = 0;
+    private pendingBuy: { obj: string; name: string; held: number; coins: number } | null = null;
+
     constructor(private bot: ShopBuyout) {}
 
     private needSpaceFor(want: { obj: string; name: string; units: number }): boolean {
@@ -195,8 +198,17 @@ class BuyoutPass implements Task {
 
     async execute(): Promise<void> {
         const bot = this.bot;
+        if (this.pendingBuy) {
+            const pending = this.pendingBuy;
+            const bought = Math.max(0, Inventory.count(pending.name) - pending.held);
+            if (bought > 0) {
+                bot.sessionHaul[pending.obj] = (bot.sessionHaul[pending.obj] ?? 0) + bought;
+                bot.sessionSpent += Math.max(0, pending.coins - Inventory.count('Coins'));
+            }
+            this.pendingBuy = null;
+        }
         bot.setStatus(`buying out ${bot.keeper}`);
-        if (!(await Traversal.walkResilient(bot.shopStand, { radius: 2, attempts: 4, timeoutMs: 60_000, log: m => bot.log(`  ${m}`) }))) {
+        if (!Shop.isOpen() && !(await Traversal.walkResilient(bot.shopStand, { radius: 2, attempts: 4, timeoutMs: 60_000, log: m => bot.log(`  ${m}`) }))) {
             bot.log('[buyout] walk to the shop failed — will retry');
             return;
         }
@@ -247,7 +259,6 @@ class BuyoutPass implements Task {
                 break;
             }
         }
-        await Shop.close();
 
         if (bot.budgetLeft() === 0 || (boughtUnits > 0 && Inventory.count('Coins') < 100)) {
             bot.toPhase('bank');
@@ -290,8 +301,34 @@ class BuyoutPass implements Task {
             bot.toPhase('bank');
             return;
         }
-        bot.setStatus(`waiting for restock (${Math.round(bot.recheckMs / 1000)}s)`);
-        await Execution.delayUntil(() => EventSignal.pending(), bot.recheckMs);
+        this.retryEmptyStock();
+        bot.setStatus('attempting purchase every tick');
+    }
+
+    private retryEmptyStock(): void {
+        const bot = this.bot;
+        const coins = Math.min(Inventory.count('Coins'), bot.budgetLeft());
+        if (coins <= 0 || !Shop.isOpen()) return;
+        const candidates = reader.shopInv(3900).filter(row => {
+            if (!row.name || row.count !== 0) return false;
+            if (bot.chosen.size > 0 && !bot.chosen.has(row.name.toLowerCase())) return false;
+            const def = bot.rec?.items.find(item => item.name.toLowerCase() === row.name!.toLowerCase());
+            if (bot.rec && !def) return false;
+            if (def && bot.rec && unitPrice(def, bot.rec, 0) > coins) return false;
+            return !this.needSpaceFor({ obj: def?.obj ?? row.name.toLowerCase(), name: row.name, units: 1 });
+        });
+        if (candidates.length === 0) return;
+        const item = candidates[this.retryIndex++ % candidates.length];
+        const op = item.ops.findIndex(label => label?.toLowerCase() === 'buy 1');
+        if (op < 0 || !item.name) return;
+        const pending = {
+            obj: bot.rec?.items.find(def => def.name.toLowerCase() === item.name!.toLowerCase())?.obj ?? item.name.toLowerCase(),
+            name: item.name,
+            held: Inventory.count(item.name),
+            coins: Inventory.count('Coins')
+        };
+        // Empty stock has no inventory change to wait for; reconcile on the next tick.
+        if (Input.invButton(item.id, item.slot, item.comId, op + 1)) this.pendingBuy = pending;
     }
 
     private plan(coins: number): { obj: string; name: string; units: number }[] {
@@ -311,12 +348,6 @@ class BuyoutPass implements Task {
             const chosen = bot.chosen.size > 0
                 ? bot.chosen
                 : new Set(bot.rec.items.map(i => i.name.toLowerCase()));
-            if (bot.chosen.size > 0) {
-                const available = bot.rec.items.some(i => bot.chosen.has(i.name.toLowerCase()) && (stockByObj[i.obj] ?? 0) > 0);
-                if (!available && stock.length > 0) {
-                    bot.log('[buyout] selected items out of stock — waiting for restock');
-                }
-            }
             return buyoutPlan(bot.rec, stockByObj, coins, chosen);
         }
         return stock.filter(r => r.count > 0).map(r => ({ obj: r.name.toLowerCase(), name: r.name, units: r.count }));

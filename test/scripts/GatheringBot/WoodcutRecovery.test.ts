@@ -2,7 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import Tile from '#/bot/geometry/Tile.js';
 import { TickManipController } from '#/bot/scripts/TickWoodcutter/tickmanipcontroller.js';
 
-function woodcut() {
+function woodcut(inReach = true) {
     let tick = 0;
     let xp = 1000;
     let now = 0;
@@ -10,7 +10,7 @@ function woodcut() {
     const clickTree = mock(() => {});
     const sendBatch = mock(() => true);
     const controller = new TickManipController({
-        woodcuttingXp: () => xp, nowMs: () => now, findTree: () => tree, inReach: () => true,
+        woodcuttingXp: () => xp, nowMs: () => now, findTree: () => tree, inReach: () => inReach,
         clickTree, sendBatch, log: () => {}, setStatus: () => {}
     });
     return {
@@ -29,6 +29,26 @@ function woodcut() {
         bank() { tick += 200; }
     };
 }
+
+test('active chopping outside local reach starts and repeats fletch batches every three ticks', () => {
+    const run = woodcut(false);
+    run.advance(1, 0, -1);
+    expect(run.clickTree).toHaveBeenCalledTimes(1);
+    expect(run.sendBatch).not.toHaveBeenCalled();
+
+    run.advance(1, 0, 867);
+    expect(run.sendBatch).not.toHaveBeenCalled();
+    run.advance(7, 0, 867);
+    expect(run.sendBatch).toHaveBeenCalledTimes(3);
+    expect(run.controller.debug()).toMatchObject({ initialized: true, gaps: [3, 3] });
+});
+
+test('approaching a tree outside local reach does not start fletching before chopping', () => {
+    const run = woodcut(false);
+    run.advance(20, 0, -1);
+    expect(run.sendBatch).not.toHaveBeenCalled();
+    expect(run.clickTree).toHaveBeenCalledTimes(3);
+});
 
 test.each([0, 350])('yews with no woodcutting XP fall back to ordinary chops with %p ms lag', lag => {
     const run = woodcut();
